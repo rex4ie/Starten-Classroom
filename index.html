@@ -1,0 +1,142 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>کلاس آلمانی</title>
+
+<link rel="stylesheet" href="classroom.css"><link rel="stylesheet" href="studio.css"><script src="unit.js"></script><header><a href="/" class="brand" aria-label="کتابخانه"><span class="logo">DE</span><strong>Starten wir!</strong></a><select id="menu" aria-label="گام درس"></select><div class="row"><button id="work">کتاب کار</button><button id="grammar">گرامر</button><button id="test">آزمون درس</button><button id="full" aria-label="تمام صفحه">⛶</button></div><button id="settings" aria-label="تنظیمات">⚙ تنظیمات</button></header>
+<main>
+<div class="viewer"><div class="tray"><span id="pageLabel"></span><button id="toggleNote" aria-pressed="true">راهنمای فارسی</button><select id="chapters" aria-label="موضوع این بخش"></select></div><section id="stage"><div id="paper"><img id="photo"><div id="focus"></div></div><aside dir="rtl" id="note"><small id="meta"></small><div id="step"><h1 id="title"></h1><p id="question" hidden></p><div id="lessonText"></div><details id="help"><summary>چه کار کنم؟</summary><div id="explanation"><div dir="ltr" id="phrase"></div><p id="caption"></p></div></details></div><button id="listenAgain" hidden>پخش دوبارهٔ فایل اول</button><button id="skip">رفتن به تمرین اصلی ←</button><button id="returnGuide">مرور راهنمای این بخش</button><div id="activities"><button id="listen"></button><audio controls id="book"></audio><div id="answers"></div><div id="msg"></div><details class="practice" id="practice"><summary>تمرین تلفظ و پاسخ صوتی</summary><button id="sayChoice">🎙 انتخاب با صدا · eins / zwei</button><h3>تمرین تلفظ</h3><b id="sample" dir="ltr" style="display:block;margin:12px 0"></b><button id="example">▶ نمونهٔ آلمانی</button> <button id="speak" class="on">پاسخ صوتی</button><p id="heard" role="status"></p></details></div></aside></section><div class="toolrow"><div class="tools"><button id="minus">−</button><button id="fit">کل صفحه</button><button id="target">تمرکز</button><button id="plus">+</button></div><div id="parts"></div></div></div></main>
+<footer><input type="range" id="bar" min="1" value="1"><div class="row"><button id="prev">قبلی</button><button aria-label="پخش یا مکث" id="play">▶</button><button aria-label="تکرار" id="repeat">↻ تکرار</button><button id="next">بعدی</button></div><div id="pending" hidden><span id="remaining" role="status"></span><button id="now">پخش</button><button id="cancel">لغو</button></div><span id="status">آماده</span><div class="row"><select id="speed" dir="ltr"><option>0.75×</option><option selected>1×</option><option>1.25×</option><option>1.5×</option></select><span id="count" dir="ltr"></span></div></footer>
+<dialog id="confirmSkip"><form id="skipForm"><h3 id="skipTitle"></h3><p>برای تأیید، عبارت زیر را دقیق بنویسید.</p><strong id="phraseRequired" dir="ltr"></strong><input id="confirmation" type="text" dir="ltr" autocomplete="off" required><button id="confirmAction" disabled>تأیید رد کردن</button><button type="button" id="cancelSkip">لغو</button></form></dialog><dialog id="prefs"><div class="row"><b>تنظیمات کلاس</b><button id="closePrefs">بستن ×</button></div><div class="row"><button id="skipPage">رد کردن صفحه</button><button id="skipLesson">رد کردن درس</button></div>
+<label class="settingsLine">تمرکز<select data-pref="zoom"><option value="precise">دقیق</option><option value="vertical">تمام عرض صفحه</option><option value="off">بدون برجسته‌سازی</option></select></label>
+<h3>ظاهر و خواندن</h3>
+<label class="settingsLine">پوسته<select data-pref="theme"><option value="dark">تیره</option><option value="light">روشن</option><option value="system">مطابق دستگاه</option></select></label>
+<label class="settingsLine">اندازهٔ متن <span id="sizeLabel"></span><input type="range" min="14" max="24" data-pref="size"></label>
+<label class="settingsLine">تیرگی اطراف تمرین<input type="range" min="0" max="90" data-pref="shade"></label>
+<label class="settingsLine">فضای تمرین در موبایل<input type="range" min="25" max="62" data-pref="height"></label>
+<label class="settingsLine">حرکت و بزرگ‌نمایی نرم<input type="checkbox" data-pref="motion"></label>
+<h3>صدا و درس</h3>
+
+<label class="settingsLine">رفتن خودکار به گام بعد<input type="checkbox" data-pref="automatic"></label>
+<label class="settingsLine">پخش خودکار صدای کتاب<input type="checkbox" data-pref="tracks"></label>
+<label class="settingsLine">مکث پیش از پخش <span id="delayLabel"></span><input type="range" min="0" max="10" data-pref="delay"></label>
+<label class="settingsLine">ورودی صدا<select data-pref="source"><option value="telegram">ربات تلگرام</option><option value="mic">میکروفون</option><option value="off">خاموش</option></select></label>
+<p><button id="resetPrefs">بازنشانی تنظیمات</button></p></dialog>
+<script>
+const $=id=>document.getElementById(id),click=(id,f)=>$(id).onclick=f
+const book=$('book'),stage=$('stage'),paper=$('paper'),photo=$('photo')
+let targets,L,s,l,automatic=true,running=false,z,x,y,drag,queue=Promise.resolve(),epoch=0
+function add(k){if(!s[k].includes(s.i))s[k].push(s.i)}
+function save(){let body=JSON.stringify(s);queue=queue.then(async()=>{let r=await fetch('save',{method:'POST',body,keepalive:true});if(!r.ok)throw Error();$('status').textContent='ذخیره شد · '+s.done.length+' از '+L.length}).catch(()=>$('status').textContent='ذخیره انجام نشد')}
+function pause(){stopReading();stopTimer();epoch++;running=false;$('play').textContent='▶'}
+
+
+function advance(run){
+ if(l.length===7||s.correct.includes(s.i))add('done')
+ if(s.i===L.length-1){save();if(exam.length)exercise(true);else location.href="/";$('msg').textContent=s.done.length===L.length?'این درس را تمام کردی!':'پایان درس · برای مرور گام‌های باقی‌مانده از فهرست بالا استفاده کن.';return}
+ show(s.i+1,run);save()
+}
+function show(i,run=false,intro=true){
+ pause();book.pause();pausedBook=false;s.i=i;l=L[i];cancelSpeech();speaking();$('menu').value=i;$('bar').value=i+1;$('count').textContent=(i+1)+' / '+L.length
+ $('prev').disabled=!i;$('next').textContent=i===L.length-1?'پایان':'بعدی'
+ $('meta').textContent='صفحهٔ '+l[0]+'   /   گام '+(i+1)+'   ·   '+(l.length>7?'تمرین':l[3]?'شنیدن':'آموزش')
+ $('title').textContent=l[4];$('phrase').textContent=l[5];$('caption').textContent=l[6]
+ if(prefs.motion)$('step').animate([{opacity:.2,transform:'translateY(9px)'},{opacity:1,transform:'none'}],450)
+ $('msg').textContent='';$('answers').replaceChildren();document.querySelector('aside').scrollTop=0
+ book.hidden=$('listen').hidden=!l[3]
+ if(l[3]){book.preload='auto';book.src='track/'+l[3]+'.mp3';$('listen').textContent='▶ پخش صدای کتاب · '+l[3]}
+ if(l.length>7)for(let k of [1,2]){let b=document.createElement('button');b.textContent=l[6+k];$('answers').append(b);b.onclick=()=>{pause();let ok=k==l[9];b.style.background=ok?'#d7f695':'#ffddd2';$('msg').textContent=ok?'درست است! حالا جمله را بلند تکرار کن.':'دوباره به مثال و توضیح نگاه کن و یک بار دیگر تلاش کن.';if(ok){add('correct');add('done')}else add('wrong');save()}}
+ scene(intro?route()[0]||null:null,false)
+ if(run){if(matchMedia('(max-width:960px)').matches)window.scrollTo(0,0);start(true)}
+}
+
+click('repeat',()=>{if(hasRecording())playBook();else start(true)})
+
+
+
+click('full',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())
+
+$('menu').onchange=e=>{show(+e.target.value,true);save()};$('bar').onchange=e=>{show(e.target.value-1,true);save()}
+window.addEventListener('DOMContentLoaded',()=>fetch('data').then(r=>r.json()).then(data=>{[L,s,targets]=data;initPrefs();L.forEach((a,i)=>$('menu').add(new Option((i+1)+' · '+a[4],i)));$('bar').max=L.length;const resume=s.guide;show(s.i);if(resume===null)scene(null,false);else if(extras().some(g=>g.id===resume))scene(extras().find(g=>g.id===resume),false)}).catch(()=>$('title').textContent='کلاس را با Start Classroom.cmd باز کن.'))
+</script>
+<section id="quiz" hidden><div class="railTop"><div class="row"><strong id="heading"></strong><button id="exitPractice">بازگشت به درس ×</button></div><div class="row"><span id="summary"></span><select id="jump" aria-label="رفتن به تمرین"></select></div></div><form id="form"></form></section>
+<section id="reader"><div class="row"><button id="backQuestions">بازگشت به تمرین</button><select id="abPage" aria-label="صفحهٔ کتاب کار"></select><button id="larger">بزرگ‌نمایی</button><select id="tracks" aria-label="فایل صوتی"></select><audio id="abSound" controls hidden></audio></div><div id="sheet"><img id="scan" alt="کتاب کار"></div></section>
+<script>
+const {exam=[],drills=[],workbook=[],passMark=80}=unit
+const abPages=[...new Set(workbook.map(r=>+r[0]))]
+$('work').disabled=!workbook.length
+$('grammar').disabled=!drills.length
+$('test').disabled=!exam.length
+const panelEl=$('quiz'),drafts={},clean=v=>v.trim().replace(/[.?!]+$/,'').replace(/\s+/g,' ').toLowerCase().replaceAll('ß','ss').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+let mode='',pageNo=abPages[0]
+function source(n){
+ pageNo=n;$('scan').src='pages/ab'+pageNo+'.jpg';$('abPage').value=pageNo
+ $('sheet').scrollTop=0;$('sheet').scrollLeft=0
+ $('abSound').pause();$('tracks').replaceChildren(new Option('شنیدن فایل کتاب کار',''))
+ const groups=unit.workTracks||{}
+ for(let t of groups[pageNo]||[])$('tracks').add(new Option('صدای '+t,t))
+ $('tracks').hidden=!groups[pageNo];$('abSound').hidden=true
+}
+for(let n of abPages)$('abPage').add(new Option('صفحهٔ '+n,n))
+$('abPage').onchange=e=>source(+e.target.value)
+$('tracks').onchange=e=>{let a=$('abSound');a.pause();a.hidden=!e.target.value;if(!a.hidden){a.src='voice/work'+e.target.value+'.mp3';a.play()}}
+click('larger',()=>$('scan').classList.toggle('large'))
+function closePractice(){
+ cancelSpeech();$('abSound').pause();panelEl.hidden=true;document.body.classList.remove('studying','withBook','showPage');mode='';camera()
+}
+click('exitPractice',closePractice)
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panelEl.hidden&&!$('prefs').open)closePractice()})
+function safeText(v){let span=document.createElement('span');span.textContent=v;return span.innerHTML}
+function exercise(test){
+ cancelSpeech();pause();book.pause();$('abSound').pause()
+ const wb=test==='work',list=wb?workbook:test?exam:drills,form=$('form'),summary=$('summary')
+ mode=wb?'work':test?'exam':'grammar'
+ document.body.classList.add('studying');document.body.classList.toggle('withBook',wb);document.body.classList.remove('showPage')
+ panelEl.hidden=false
+ $('heading').textContent=wb?'کتاب کار · درس':test?'آزمون درس':'گرامر'
+ $('jump').replaceChildren()
+ $('jump').onchange=()=>{const j=+$('jump').value;form.children[j].scrollIntoView({block:'start'});if(wb)source(+list[j][0])}
+ if(wb)source(pageNo)
+ form.replaceChildren()
+ const draft=drafts[mode]??=[]
+ function progress(){summary.textContent=draft.filter(x=>x?.trim()).length+' از '+list.length+' پاسخ'+(mode==='exam'?' · حد نصاب '+passMark+'٪':'')}
+ progress()
+ list.forEach(([ref,q,a,h,prompt,opts],j)=>{
+  if(wb?!j||ref!==list[j-1][0]:j%5===0)$('jump').add(new Option(wb?'صفحهٔ '+ref:'سؤال '+(j+1)+' تا '+Math.min(j+5,list.length),j))
+  const box=document.createElement('fieldset')
+  box.innerHTML='<legend>'+(j+1)+' / '+list.length+'　 ·　'+(test?'کتاب کار ':'درس ')+'<bdi>'+safeText(ref)+'</bdi></legend><div class="ask">'+safeText(prompt)+'</div><b dir="ltr">'+safeText(q)+'</b>'+(!test?'<details class="hint"><summary>راهنمای گرامر</summary>'+safeText(h)+'</details>':'')+'<div class="picks" dir="ltr"></div><input type="text" required dir="auto" autocomplete="off" placeholder="پاسخ شما" aria-label="پاسخ '+(j+1)+'"><div role="status"></div>'
+  const field=box.querySelector('input'),order=opts?.startsWith('+')
+  field.pattern=".*\\S.*";field.value=draft[j]||''
+  field.oninput=()=>{draft[j]=field.value;progress();box.querySelectorAll('.picks button').forEach(b=>b.classList.toggle('on',!order&&b.textContent===field.value))}
+  function btn(label,fn){let b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;box.querySelector('.picks').append(b)}
+  if(opts)for(let word of opts.replace(/^\+/,'').split(';'))btn(word,()=>{field.value=order?(field.value+' '+word).trim():word;field.oninput()})
+  if(order)btn('پاک کردن',()=>{field.value='';field.oninput()})
+  if(wb){
+   const open=()=>{source(+ref);$('jump').value=list.findIndex(r=>r[0]===ref);document.body.classList.add('showPage')}
+   btn('صفحهٔ '+ref,open)
+  }
+  form.append(box);addMic(box)
+  function mark(){
+   const ok=clean(field.value)===clean(a)
+   box.dataset.mark=ok?'ok':'miss'
+   field.nextSibling.textContent=ok?'✓ درست':'پاسخ درست ‌ '+a+(h?' — '+h:'')
+   return ok
+  }
+  if(!test||wb){let check=document.createElement('button');check.type='button';check.textContent='بررسی';check.onclick=()=>{if(field.reportValidity())mark()};box.append(check)}
+  field.addEventListener('input',()=>{field.setCustomValidity('');delete box.dataset.mark;field.nextSibling.textContent=''})
+  box.mark=mark
+ })
+ let submit=document.createElement('button');submit.className='on';submit.textContent='ثبت و بررسی همهٔ پاسخ‌ها';form.append(submit)
+ form.onsubmit=e=>{
+  e.preventDefault();cancelSpeech();let missed=[]
+  form.querySelectorAll('fieldset').forEach((box,i)=>{if(!box.mark())missed.push(i+1);box.disabled=true})
+  const score=Math.round(100*(1-missed.length/list.length)),result={score,missed,date:new Date().toISOString().slice(0,10),total:list.length}
+  summary.textContent='امتیاز '+score+'٪ · '+(mode==='exam'?(score>=passMark?'قبول شدی!':'مرور و تکرار کن.'):'اشتباه‌ها '+missed.length)
+  if(mode==='exam'){(s.tests??=[]).push(result);s.passed=score>=passMark}
+  else if(wb)s.workbook=result
+  else s.grammar=result
+  save();delete drafts[mode];submit.remove()
+  const retry=document.createElement('button');retry.type='button';retry.textContent='تلاش دوباره';retry.onclick=()=>exercise(test);$('summary').append(retry)
+  panelEl.scrollTop=0
+ }
+ panelEl.scrollTop=0
+}
+click('test',()=>exercise(true));click('grammar',()=>exercise(false));click('work',()=>exercise('work'))
+click('backQuestions',()=>{document.body.classList.remove('showPage');$('abSound').pause()})</script><script src="speech.js"></script><script src="telegram.js"></script><script src="focus.js"></script><script src="icons.js"></script><script src="player.js"></script><script src="controls.js"></script></html>

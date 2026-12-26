@@ -1,0 +1,14 @@
+private/
+models/
+.env*
+.venv/
+__pycache__/
+*.pdf
+*.mp3
+*.zip
+*.rar
+*.ogg
+*.wav
+*.bin
+PROGRESS.md
+.DS_Store
